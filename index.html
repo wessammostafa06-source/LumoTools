@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LumoTools</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;
+font-family:Arial,sans-serif;
+background:#0b1220;
+color:white;
+}
+header{
+background:#152238;
+padding:30px 15px;
+text-align:center;
+}
+h1{color:#38bdf8;font-size:42px;margin:0}
+main{max-width:1000px;margin:auto;padding:20px}
+.tools{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+gap:18px;
+}
+article{
+background:#1e293b;
+border:1px solid #334155;
+border-radius:20px;
+padding:22px;
+}
+h2{font-size:21px;color:#7dd3fc}
+p{line-height:1.8}
+button,.download{
+background:#38bdf8;
+color:#102033;
+border:0;
+border-radius:10px;
+padding:12px 18px;
+font-size:16px;
+cursor:pointer;
+display:inline-block;
+text-decoration:none;
+margin:8px 0;
+}
+button:hover{background:#7dd3fc}
+input{max-width:100%;margin:10px 0}
+footer{text-align:center;color:#94a3b8;padding:25px}
+#status{padding:15px;color:#7dd3fc}
+</style>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+</head>
+
+<body>
+
+<header>
+<h1>LumoTools</h1>
+<p id="subtitle">أدواتك المجانية كلها في مكان واحد</p>
+<button onclick="changeLanguage()">English / عربي</button>
+</header>
+
+<main>
+<div class="tools">
+
+<article>
+<h2 data-ar="📄 تحويل الصور إلى PDF" data-en="Images to PDF">📄 تحويل الصور إلى PDF</h2>
+<p data-ar="اختار صور الواجب أو المحاضرات واجمعها في ملف PDF واحد."
+data-en="Select photos and combine them into one PDF.">اختار صور الواجب أو المحاضرات واجمعها في ملف PDF واحد.</p>
+<input type="file" id="pdf" accept="image/*" multiple>
+<button onclick="makePDF()" data-ar="تحويل إلى PDF" data-en="Convert to PDF">تحويل إلى PDF</button>
+</article>
+
+<article>
+<h2 data-ar="🗜️ ضغط الصور" data-en="Compress Image">🗜️ ضغط الصور</h2>
+<p data-ar="اختار صورة حجمها كبير وقلل حجمها لتسهيل إرسالها."
+data-en="Reduce image size for easier sharing.">اختار صورة حجمها كبير وقلل حجمها لتسهيل إرسالها.</p>
+<input type="file" id="compress" accept="image/*">
+<button onclick="convertImage('compress',0.5)" data-ar="ضغط الصورة" data-en="Compress">ضغط الصورة</button>
+</article>
+
+<article>
+<h2 data-ar="🖼️ تحويل إلى JPG" data-en="Convert to JPG">🖼️ تحويل إلى JPG</h2>
+<p data-ar="حوّل صورتك لصيغة JPG المناسبة لمعظم المواقع والبرامج."
+data-en="Convert your image to JPG for websites and apps.">حوّل صورتك لصيغة JPG المناسبة لمعظم المواقع والبرامج.</p>
+<input type="file" id="jpg" accept="image/*">
+<button onclick="convertImage('jpg',0.95)" data-ar="تحويل الصورة" data-en="Convert Image">تحويل الصورة</button>
+</article>
+
+<article>
+<h2 data-ar="📚 دمج ملفات PDF" data-en="Merge PDFs">📚 دمج ملفات PDF</h2>
+<p data-ar="اختار ملفين PDF أو أكثر واجمعهم في ملف واحد."
+data-en="Combine two or more PDF files into one.">اختار ملفين PDF أو أكثر واجمعهم في ملف واحد.</p>
+<input type="file" id="merge" accept=".pdf,application/pdf" multiple>
+<button onclick="mergePDF()" data-ar="دمج الملفات" data-en="Merge Files">دمج الملفات</button>
+</article>
+
+</div>
+
+<div id="status" role="status"></div>
+</main>
+
+<footer>© LumoTools</footer>
+
+<script>
+let lang="ar";
+const statusBox=document.getElementById("status");
+let lastUrl=null;
+
+function msg(ar,en){
+statusBox.textContent=lang==="ar"?ar:en;
+}
+
+function changeLanguage(){
+lang=lang==="ar"?"en":"ar";
+document.documentElement.lang=lang;
+document.documentElement.dir=lang==="ar"?"rtl":"ltr";
+document.querySelectorAll("[data-ar]").forEach(el=>{
+el.textContent=el.dataset[lang];
+});
+document.getElementById("subtitle").textContent=
+lang==="ar"?"أدواتك المجانية كلها في مكان واحد":"All your free tools in one place";
+statusBox.replaceChildren();
+}
+
+function loadImage(file){
+return new Promise((resolve,reject)=>{
+const url=URL.createObjectURL(file);
+const img=new Image();
+img.onload=()=>{URL.revokeObjectURL(url);resolve(img)};
+img.onerror=()=>{URL.revokeObjectURL(url);reject()};
+img.src=url;
+});
+}
+
+function downloadFile(blob,name){
+if(lastUrl) URL.revokeObjectURL(lastUrl);
+lastUrl=URL.createObjectURL(blob);
+const a=document.createElement("a");
+a.href=lastUrl;
+a.download=name;
+a.className="download";
+a.textContent=lang==="ar"?"تحميل النتيجة":"Download Result";
+statusBox.replaceChildren(a);
+}
+
+async function convertImage(id,quality){
+const file=document.getElementById(id).files[0];
+if(!file){msg("اختار صورة الأول","Select an image first");return}
+try{
+const img=await loadImage(file);
+const c=document.createElement("canvas");
+c.width=img.width;c.height=img.height;
+const ctx=c.getContext("2d");
+ctx.fillStyle="white";
+ctx.fillRect(0,0,c.width,c.height);
+ctx.drawImage(img,0,0);
+c.toBlob(blob=>{
+if(blob) downloadFile(blob,"LumoTools-"+id+".jpg");
+else msg("فشل التحويل","Conversion failed");
+},"image/jpeg",quality);
+}catch(e){msg("الصورة غير مدعومة","Unsupported image")}
+}
+
+async function makePDF(){
+const files=document.getElementById("pdf").files;
+if(!files.length){msg("اختار الصور الأول","Select images first");return}
+if(!window.jspdf){msg("اتصل بالإنترنت لتحميل الأداة","Connect to the internet");return}
+try{
+const doc=new window.jspdf.jsPDF();
+for(let i=0;i<files.length;i++){
+const img=await loadImage(files[i]);
+const c=document.createElement("canvas");
+c.width=img.width;c.height=img.height;
+const ctx=c.getContext("2d");
+ctx.fillStyle="white";
+ctx.fillRect(0,0,c.width,c.height);
+ctx.drawImage(img,0,0);
+if(i) doc.addPage();
+const scale=Math.min(190/img.width,277/img.height);
+const w=img.width*scale,h=img.height*scale;
+doc.addImage(c.toDataURL("image/jpeg",0.9),"JPEG",(210-w)/2,(297-h)/2,w,h);
+}
+downloadFile(doc.output("blob"),"LumoTools.pdf");
+}catch(e){msg("حصل خطأ أثناء التحويل","Conversion failed")}
+}
+
+async function mergePDF(){
+const files=document.getElementById("merge").files;
+if(files.length<2){
+msg("اختار ملفين PDF على الأقل","Select at least two PDFs");
+return;
+}
+if(!window.PDFLib){
+msg("اتصل بالإنترنت لتحميل الأداة","Connect to the internet");
+return;
+}
+try{
+msg("جاري دمج الملفات...","Merging files...");
+const merged=await PDFLib.PDFDocument.create();
+for(const file of files){
+const pdf=await PDFLib.PDFDocument.load(await file.arrayBuffer());
+const pages=await merged.copyPages(pdf,pdf.getPageIndices());
+pages.forEach(page=>merged.addPage(page));
+}
+const bytes=await merged.save();
+downloadFile(new Blob([bytes],{type:"application/pdf"}),"LumoTools-Merged.pdf");
+}catch(e){
+msg("تعذر دمج الملفات. تأكد أنها غير محمية بكلمة مرور.",
+"Could not merge files. Check if they are password protected.");
+}
+}
+</script>
+
+</body>
+</html>
